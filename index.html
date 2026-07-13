@@ -15,7 +15,12 @@
     <p id="periodLabel">Período: —</p>
   </header>
 
-  <div class="kpi-row" id="kpiRow"></div>
+  <div class="kpi-row" id="kpiRow">
+    <div class="card kpi loading-flex"><div class="spinner"></div>Carregando…</div>
+    <div class="card kpi loading-flex"><div class="spinner"></div>Carregando…</div>
+    <div class="card kpi loading-flex"><div class="spinner"></div>Carregando…</div>
+    <div class="card kpi loading-flex"><div class="spinner"></div>Carregando…</div>
+  </div>
 
   <div class="grid-2">
     <div class="card chart-card">
@@ -29,12 +34,12 @@
           <button class="metric-btn" data-metric="tokens">Tokens</button>
         </div>
       </div>
-      <div id="dailyChart"></div>
+      <div id="dailyChart" class="loading-chart"><div class="spinner"></div>Carregando…</div>
     </div>
     <div class="card chart-card">
       <h2>Erros</h2>
       <p class="subtitle">Falhas nas requisições ao modelo</p>
-      <div id="errorPanel"></div>
+      <div id="errorPanel" class="loading-panel"><div class="spinner"></div>Carregando…</div>
     </div>
   </div>
 
@@ -50,7 +55,7 @@
           <button class="metric-btn" data-metric="tokens">Tokens</button>
         </div>
       </div>
-      <div id="modelChart"></div>
+      <div id="modelChart" class="loading-chart"><div class="spinner"></div>Carregando…</div>
     </div>
     <div class="card chart-card">
       <div class="chart-card-head">
@@ -63,14 +68,14 @@
           <button class="metric-btn" data-metric="tokens">Tokens</button>
         </div>
       </div>
-      <div id="agentChart"></div>
+      <div id="agentChart" class="loading-chart"><div class="spinner"></div>Carregando…</div>
     </div>
   </div>
 
   <div class="card chart-card">
     <h2>Uso por projeto</h2>
     <p class="subtitle">Sessões e consumo de tokens por projeto de trabalho</p>
-    <table id="projectTable"></table>
+    <table id="projectTable"><tbody><tr><td colspan="5" class="loading-table"><div class="spinner"></div>Carregando…</td></tr></tbody></table>
   </div>
 
   <footer class="page-footer">
@@ -84,8 +89,10 @@
 <script src="app.js" charset="utf-8"></script>
 <script>
 document.getElementById("navHost").innerHTML = renderNav("dashboard");
+document.getElementById("trocarBancoLink").classList.add("nav-link-disabled");
 
 initDashboard(function (APP_DATA) {
+try {
 
 const agg = buildAggregates(APP_DATA);
 
@@ -156,13 +163,13 @@ document.querySelectorAll(".metric-toggle").forEach(group => {
 const rate = parseFloat(errRate);
 const statusClass = rate > 5 ? "status-critical" : (rate > 2 ? "status-serious" : "status-good");
 let errHtml = `<div class="status-row"><span class="status-dot ${statusClass}"></span>
-  <span style="font-size:13px">Taxa geral de erro: <strong>${errRate}%</strong> (${agg.errorCount} de ${agg.assistantMsgs} respostas)</span></div>`;
+  <span class="status-text">Taxa geral de erro: <strong>${errRate}%</strong> (${agg.errorCount} de ${agg.assistantMsgs} respostas)</span></div>`;
 Object.keys(agg.errors).forEach(name => {
   errHtml += `<div class="status-row"><span class="status-dot status-serious"></span>
-    <span style="font-size:13px">${escapeHtml(name)}: <strong>${agg.errors[name]}</strong></span></div>`;
+    <span class="status-text">${escapeHtml(name)}: <strong>${agg.errors[name]}</strong></span></div>`;
 });
 if (Object.keys(agg.errors).length === 0) {
-  errHtml += `<div style="font-size:13px;color:var(--text-muted)">Nenhum erro registrado.</div>`;
+  errHtml += `<div class="status-muted">Nenhum erro registrado.</div>`;
 }
 document.getElementById("errorPanel").innerHTML = errHtml;
 
@@ -187,7 +194,20 @@ Object.keys(byProject).sort((a,b) => byProject[b].sessions - byProject[a].sessio
 });
 tableHtml += "</tbody>";
 document.getElementById("projectTable").innerHTML = tableHtml;
+document.getElementById("trocarBancoLink").classList.remove("nav-link-disabled");
 
+} catch (e) {
+  console.error(e);
+  document.getElementById("trocarBancoLink").classList.remove("nav-link-disabled");
+  const errMsg = '<div class="error-flex">Erro ao carregar dados.</div>';
+  document.getElementById("kpiRow").innerHTML = errMsg;
+  document.getElementById("dailyChart").innerHTML = errMsg;
+  document.getElementById("errorPanel").innerHTML = errMsg;
+  document.getElementById("modelChart").innerHTML = errMsg;
+  document.getElementById("agentChart").innerHTML = errMsg;
+  document.getElementById("projectTable").innerHTML = '<tbody><tr><td colspan="5" class="error-table">Erro ao carregar dados.</td></tr></tbody>';
+  document.getElementById("periodLabel").textContent = "Erro ao carregar dados";
+}
 });
 </script>
 </body>

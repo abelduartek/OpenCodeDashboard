@@ -25,7 +25,9 @@
         <th></th><th>Sessão</th><th>Projeto</th><th>Data</th><th class="num">Mensagens</th>
         <th>Agentes</th><th>Modelos</th><th class="num">Erros</th>
       </tr></thead>
-      <tbody id="sessionsBody"></tbody>
+      <tbody id="sessionsBody">
+  <tr><td colspan="8" class="loading-table"><div class="spinner"></div>Carregando sessões…</td></tr>
+</tbody>
     </table>
   </div>
 
@@ -40,8 +42,10 @@
 <script src="app.js" charset="utf-8"></script>
 <script>
 document.getElementById("navHost").innerHTML = renderNav("sessions");
+document.getElementById("trocarBancoLink").classList.add("nav-link-disabled");
 
 initDashboard(function (APP_DATA) {
+try {
 
 const byId = {};
 APP_DATA.sessions.forEach(s => byId[s.id] = s);
@@ -61,14 +65,14 @@ function rowHtml(s, opts) {
   const errBadge = s.errorCount > 0 ? `<span class="badge error">${s.errorCount} erro${s.errorCount>1?'s':''}</span>` : "";
   const kids = s.childIds || [];
   const toggle = kids.length > 0
-    ? `<span class="expand-toggle" data-toggle="${s.id}" style="cursor:pointer;color:var(--text-muted)">${expanded.has(s.id) ? '▾' : '▸'}</span>`
+    ? `<span class="expand-toggle" data-toggle="${s.id}">${expanded.has(s.id) ? '▾' : '▸'}</span>`
     : "";
-  const indent = opts.child ? 'style="padding-left:24px"' : "";
+  const indent = opts.child ? 'class="child-indent"' : "";
   return `<tr class="session-row" data-id="${s.id}">
     <td>${toggle}</td>
     <td ${indent}>
-      <div style="font-weight:${opts.child ? 400 : 600}">${escapeHtml(s.title)}</div>
-      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(s.preview || "")}</div>
+      <div class="${opts.child ? 'row-title-child' : 'row-title'}">${escapeHtml(s.title)}</div>
+      <div class="row-preview">${escapeHtml(s.preview || "")}</div>
     </td>
     <td>${escapeHtml(s.project)}</td>
     <td>${fmtDateShort(s.timeCreated)}</td>
@@ -132,7 +136,13 @@ document.getElementById("searchBox").addEventListener("input", (e) => {
   });
   render(currentList);
 });
-
+document.getElementById("trocarBancoLink").classList.remove("nav-link-disabled");
+} catch (e) {
+  console.error(e);
+  document.getElementById("trocarBancoLink").classList.remove("nav-link-disabled");
+  document.getElementById("sessionsBody").innerHTML = '<tr><td colspan="8" class="error-table">Erro ao carregar dados.</td></tr>';
+  document.getElementById("countLabel").textContent = "Erro ao carregar dados";
+}
 });
 </script>
 </body>

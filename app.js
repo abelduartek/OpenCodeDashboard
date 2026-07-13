@@ -35,7 +35,8 @@ function renderNav(active) {
   const reset = active === "analysis" ? "" :
     `<a href="#" style="margin-left:auto;color:var(--text-muted)" onclick="if(window.resetDashboardDb)window.resetDashboardDb();return false;">Trocar banco</a>`;
   return `<nav class="topnav"><div class="inner">
-    <span class="brand">Assistente IA — Uso</span>${inner}${reset}
+    <span class="brand">Assistente IA — Uso</span>${inner}
+    <a href="#" id="trocarBancoLink" style="margin-left:auto;color:var(--text-muted)" onclick="if(window.resetDashboardDb)window.resetDashboardDb();return false;">Trocar banco</a>
   </div></nav>`;
 }
 
