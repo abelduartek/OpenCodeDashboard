@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sessões — Assistente IA</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="navHost"></div>
+<div class="wrap">
+
+  <header class="page-header">
+    <h1>Sessões</h1>
+    <p id="countLabel">—</p>
+  </header>
+
+  <div class="session-toolbar">
+    <input id="searchBox" type="text" placeholder="Buscar por título, projeto, agente ou modelo…">
+  </div>
+
+  <div class="card">
+    <table id="sessionsTable">
+      <thead><tr>
+        <th></th><th>Sessão</th><th>Projeto</th><th>Data</th><th class="num">Mensagens</th>
+        <th>Agentes</th><th>Modelos</th><th class="num">Erros</th>
+      </tr></thead>
+      <tbody id="sessionsBody"></tbody>
+    </table>
+  </div>
+
+  <footer class="page-footer">
+    Sessões-pai no topo. Setinha abre os subagentes (@explore, @general, etc.) que rodaram dentro dela.
+  </footer>
+</div>
+
+<script src="lib/sql-wasm-data.js" charset="utf-8"></script>
+<script src="lib/sql-wasm.js" charset="utf-8"></script>
+<script src="lib/db.js" charset="utf-8"></script>
+<script src="app.js" charset="utf-8"></script>
+<script>
+document.getElementById("navHost").innerHTML = renderNav("sessions");
+
+initDashboard(function (APP_DATA) {
+
+const byId = {};
+APP_DATA.sessions.forEach(s => byId[s.id] = s);
+
+const parents = APP_DATA.sessions
+  .filter(s => !s.parentId)
+  .sort((a,b) => (b.timeCreated||0) - (a.timeCreated||0));
+
+const expanded = new Set();
+
+function badgeList(arr, cls) {
+  return (arr||[]).map(a => `<span class="badge${cls?' '+cls:''}">${escapeHtml(a)}</span>`).join("");
+}
+
+function rowHtml(s, opts) {
+  opts = opts || {};
+  const errBadge = s.errorCount > 0 ? `<span class="badge error">${s.errorCount} erro${s.errorCount>1?'s':''}</span>` : "";
+  const kids = s.childIds || [];
+  const toggle = kids.length > 0
+    ? `<span class="expand-toggle" data-toggle="${s.id}" style="cursor:pointer;color:var(--text-muted)">${expanded.has(s.id) ? '▾' : '▸'}</span>`
+    : "";
+  const indent = opts.child ? 'style="padding-left:24px"' : "";
+  return `<tr class="session-row" data-id="${s.id}">
+    <td>${toggle}</td>
+    <td ${indent}>
+      <div style="font-weight:${opts.child ? 400 : 600}">${escapeHtml(s.title)}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(s.preview || "")}</div>
+    </td>
+    <td>${escapeHtml(s.project)}</td>
+    <td>${fmtDateShort(s.timeCreated)}</td>
+    <td class="num">${s.messageCount}</td>
+    <td>${badgeList(s.agents)}</td>
+    <td>${badgeList(s.models)}</td>
+    <td class="num">${errBadge}</td>
+  </tr>`;
+}
+
+function render(list) {
+  let html = "";
+  list.forEach(s => {
+    html += rowHtml(s);
+    if (expanded.has(s.id)) {
+      (s.childIds || []).forEach(cid => {
+        const child = byId[cid];
+        if (child) html += rowHtml(child, { child: true });
+      });
+    }
+  });
+  document.getElementById("sessionsBody").innerHTML = html;
+  const totalChildren = parents.reduce((n,s) => n + (s.childIds||[]).length, 0);
+  document.getElementById("countLabel").textContent = `${list.length} sessões-pai (${totalChildren} com subagentes)`;
+
+  document.querySelectorAll(".expand-toggle").forEach(t => {
+    t.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = t.dataset.toggle;
+      if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
+      render(currentList);
+    });
+  });
+  document.querySelectorAll("tr.session-row").forEach(row => {
+    row.addEventListener("click", () => {
+      location.href = "session.html?id=" + encodeURIComponent(row.dataset.id);
+    });
+  });
+}
+
+let currentList = parents;
+render(currentList);
+
+document.getElementById("searchBox").addEventListener("input", (e) => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) { currentList = parents; return render(currentList); }
+
+  function matches(s) {
+    return (s.title||"").toLowerCase().includes(q) ||
+      (s.project||"").toLowerCase().includes(q) ||
+      (s.preview||"").toLowerCase().includes(q) ||
+      (s.agents||[]).some(a => a.toLowerCase().includes(q)) ||
+      (s.models||[]).some(m => m.toLowerCase().includes(q));
+  }
+
+  currentList = parents.filter(p => {
+    const kids = (p.childIds||[]).map(id => byId[id]).filter(Boolean);
+    const hit = matches(p) || kids.some(matches);
+    if (hit && kids.some(matches) && !matches(p)) expanded.add(p.id);
+    return hit;
+  });
+  render(currentList);
+});
+
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Uso — Assistente IA</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="navHost"></div>
+<div class="wrap">
+
+  <header class="page-header">
+    <h1>Dashboard de Uso — Assistente de IA (opencode)</h1>
+    <p id="periodLabel">Período: —</p>
+  </header>
+
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <div class="grid-2">
+    <div class="card chart-card">
+      <div class="chart-card-head">
+        <div>
+          <h2>Sessões por dia</h2>
+          <p class="subtitle">Volume diário de sessões abertas com o assistente</p>
+        </div>
+        <div class="metric-toggle" data-toggle-for="daily">
+          <button class="metric-btn active" data-metric="count">Qtd.</button>
+          <button class="metric-btn" data-metric="tokens">Tokens</button>
+        </div>
+      </div>
+      <div id="dailyChart"></div>
+    </div>
+    <div class="card chart-card">
+      <h2>Erros</h2>
+      <p class="subtitle">Falhas nas requisições ao modelo</p>
+      <div id="errorPanel"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card chart-card">
+      <div class="chart-card-head">
+        <div>
+          <h2>Uso por modelo</h2>
+          <p class="subtitle">Respostas do assistente, por modelo de IA</p>
+        </div>
+        <div class="metric-toggle" data-toggle-for="model">
+          <button class="metric-btn active" data-metric="count">Qtd.</button>
+          <button class="metric-btn" data-metric="tokens">Tokens</button>
+        </div>
+      </div>
+      <div id="modelChart"></div>
+    </div>
+    <div class="card chart-card">
+      <div class="chart-card-head">
+        <div>
+          <h2>Uso por agente</h2>
+          <p class="subtitle">Respostas, por modo/agente do assistente</p>
+        </div>
+        <div class="metric-toggle" data-toggle-for="agent">
+          <button class="metric-btn active" data-metric="count">Qtd.</button>
+          <button class="metric-btn" data-metric="tokens">Tokens</button>
+        </div>
+      </div>
+      <div id="agentChart"></div>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <h2>Uso por projeto</h2>
+    <p class="subtitle">Sessões e consumo de tokens por projeto de trabalho</p>
+    <table id="projectTable"></table>
+  </div>
+
+  <footer class="page-footer">
+    Fonte: base local do assistente (opencode.db) · Métricas de uso pessoal, sem custo monetário associado (proxy interno).
+  </footer>
+</div>
+
+<script src="lib/sql-wasm-data.js" charset="utf-8"></script>
+<script src="lib/sql-wasm.js" charset="utf-8"></script>
+<script src="lib/db.js" charset="utf-8"></script>
+<script src="app.js" charset="utf-8"></script>
+<script>
+document.getElementById("navHost").innerHTML = renderNav("dashboard");
+
+initDashboard(function (APP_DATA) {
+
+const agg = buildAggregates(APP_DATA);
+
+// period label
+const dates = APP_DATA.sessions.map(s => s.timeCreated).filter(Boolean).sort((a,b)=>a-b);
+if (dates.length) {
+  document.getElementById("periodLabel").textContent =
+    `Período: ${fmtDateShort(dates[0])} a ${fmtDateShort(dates[dates.length-1])} · Gerado em ${new Date().toLocaleDateString("pt-BR")}`;
+}
+
+// KPIs
+const errRate = agg.assistantMsgs ? ((agg.errorCount / agg.assistantMsgs) * 100).toFixed(1) : "0.0";
+const parentCount = APP_DATA.sessions.filter(s => !s.parentId).length;
+const kpis = [
+  { label: "Sessões", value: parentCount, sub: (agg.sessions - parentCount) + " subagentes · " + agg.messages + " mensagens" },
+  { label: "Requisições ao modelo", value: fmt(agg.assistantMsgs), sub: agg.userMsgs + " mensagens do usuário" },
+  { label: "Taxa de erro", value: errRate + "%", sub: agg.errorCount + " falhas registradas" },
+  { label: "Tokens (entrada / saída)", value: fmt(agg.tokensInput) + " / " + fmt(agg.tokensOutput), sub: fmt(agg.tokensCacheRead) + " tokens de cache lidos" }
+];
+document.getElementById("kpiRow").innerHTML = kpis.map(i => `
+  <div class="card kpi">
+    <div class="label">${i.label}</div>
+    <div class="value">${i.value}</div>
+    <div class="sub">${i.sub}</div>
+  </div>`).join("");
+
+// charts
+function drawDaily(metric) {
+  const src = metric === "tokens" ? agg.dailyTokens : agg.daily;
+  renderDailyChart(document.getElementById("dailyChart"), src, {
+    unit: metric === "tokens" ? "tokens" : "sessões"
+  });
+}
+function drawModel(metric) {
+  const src = metric === "tokens" ? agg.modelsTokens : agg.models;
+  renderCategoricalBar(document.getElementById("modelChart"), toEntries(src), {
+    colors: ["var(--series-1)","var(--series-2)","var(--series-3)","var(--series-4)"],
+    showPct: true, showAllLabels: true,
+    unit: metric === "tokens" ? "tokens" : "respostas"
+  });
+}
+function drawAgent(metric) {
+  const src = metric === "tokens" ? agg.agentsTokens : agg.agents;
+  renderCategoricalBar(document.getElementById("agentChart"), toEntries(src), {
+    colors: ["var(--seq-500)"], rowH: 24, barH: 16, labelSize: 11,
+    unit: metric === "tokens" ? "tokens" : "respostas"
+  });
+}
+drawDaily("count");
+drawModel("count");
+drawAgent("count");
+
+document.querySelectorAll(".metric-toggle").forEach(group => {
+  group.addEventListener("click", (e) => {
+    const btn = e.target.closest(".metric-btn");
+    if (!btn) return;
+    group.querySelectorAll(".metric-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const metric = btn.dataset.metric;
+    const target = group.dataset.toggleFor;
+    if (target === "daily") drawDaily(metric);
+    if (target === "model") drawModel(metric);
+    if (target === "agent") drawAgent(metric);
+  });
+});
+
+// error panel
+const rate = parseFloat(errRate);
+const statusClass = rate > 5 ? "status-critical" : (rate > 2 ? "status-serious" : "status-good");
+let errHtml = `<div class="status-row"><span class="status-dot ${statusClass}"></span>
+  <span style="font-size:13px">Taxa geral de erro: <strong>${errRate}%</strong> (${agg.errorCount} de ${agg.assistantMsgs} respostas)</span></div>`;
+Object.keys(agg.errors).forEach(name => {
+  errHtml += `<div class="status-row"><span class="status-dot status-serious"></span>
+    <span style="font-size:13px">${escapeHtml(name)}: <strong>${agg.errors[name]}</strong></span></div>`;
+});
+if (Object.keys(agg.errors).length === 0) {
+  errHtml += `<div style="font-size:13px;color:var(--text-muted)">Nenhum erro registrado.</div>`;
+}
+document.getElementById("errorPanel").innerHTML = errHtml;
+
+// project table
+const byProject = {};
+APP_DATA.sessions.forEach(s => {
+  const p = byProject[s.project] || { sessions: 0, tokensInput: 0, tokensOutput: 0, tokensCacheRead: 0 };
+  p.sessions++; p.tokensInput += s.tokensInput||0; p.tokensOutput += s.tokensOutput||0; p.tokensCacheRead += s.tokensCacheRead||0;
+  byProject[s.project] = p;
+});
+let tableHtml = `<thead><tr>
+  <th>Projeto</th><th class="num">Sessões</th><th class="num">Tokens entrada</th>
+  <th class="num">Tokens saída</th><th class="num">Cache lido</th>
+</tr></thead><tbody>`;
+Object.keys(byProject).sort((a,b) => byProject[b].sessions - byProject[a].sessions).forEach(name => {
+  const p = byProject[name];
+  tableHtml += `<tr>
+    <td>${escapeHtml(name)}</td><td class="num">${p.sessions}</td>
+    <td class="num">${fmt(p.tokensInput)}</td><td class="num">${fmt(p.tokensOutput)}</td>
+    <td class="num">${fmt(p.tokensCacheRead)}</td>
+  </tr>`;
+});
+tableHtml += "</tbody>";
+document.getElementById("projectTable").innerHTML = tableHtml;
+
+});
+</script>
+</body>
+</html>
