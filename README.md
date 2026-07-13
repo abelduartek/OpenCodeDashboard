@@ -39,6 +39,31 @@ ou seja, no Explorer: `C:\Users\SEU_USUÁRIO\.local\share\opencode\opencode.db`
 (pasta oculta — cole o caminho direto na barra de endereço do Explorer, ou
 ative "mostrar itens ocultos").
 
+## Exportar e analisar uma sessão
+
+Na página de uma sessão tem o botão **Exportar JSON**: baixa um arquivo com a
+sessão, os subagentes que rodaram dentro dela e todas as mensagens (mesmo
+conteúdo já truncado que o dashboard mostra).
+
+A aba **Análise de Sessão** (`analysis.html`) importa esse JSON (arrastando o
+arquivo, selecionando ou colando o conteúdo) e renderiza a sessão igual à
+página normal — indicadores, filtro por modelo e chat completo — **sem precisar
+do `opencode.db`**. Serve pra mandar uma sessão pra outra pessoa (ou pro
+Arquiteto de IA) olhar e validar os dados sem dar acesso à sua base local.
+
+Formato do arquivo (`schema: dashboard-uso-ia/session-export`, `version: 1`):
+
+```json
+{
+  "schema": "dashboard-uso-ia/session-export",
+  "version": 1,
+  "exportedAt": 1720000000000,
+  "session":  { "id": "ses_…", "title": "…", "childIds": ["ses_…"] },
+  "children": [ { "id": "ses_…", "parentId": "ses_…" } ],
+  "chats":    { "ses_…": [ { "role": "user", "parts": [] } ] }
+}
+```
+
 ## Compartilhar com colaboradores
 
 Como não depende de Python nem de caminho fixo, dá pra copiar a pasta inteira
@@ -49,8 +74,9 @@ local.
 
 - `index.html` — visão geral (KPIs, gráficos por dia/modelo/agente/projeto).
 - `sessions.html` — lista de sessões com busca e expansão de subagentes.
-- `session.html` — detalhe de uma sessão (chat completo).
-- `app.js` — funções compartilhadas de agregação e renderização (UI).
+- `session.html` — detalhe de uma sessão (chat completo) + exportação em JSON.
+- `analysis.html` — importa o JSON exportado e renderiza a sessão sem o banco.
+- `app.js` — funções compartilhadas de agregação, renderização (UI), render do detalhe da sessão e export/import do JSON.
 - `lib/db.js` — leitura do `opencode.db` via SQLite/WASM + tela de seleção do banco.
 - `lib/sql-wasm.js` — SQLite compilado para WASM (sql.js), vendorizado.
 - `lib/sql-wasm-data.js` — o `.wasm` do sql.js embutido em base64. Necessário porque o navegador bloqueia `fetch()`/XHR pra arquivos locais (`file://`) por segurança — só `<script src>` pode carregar arquivo local, então o binário vai embutido direto no JS (não existe mais `.wasm` solto no repo).

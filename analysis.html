@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análise de Sessão — Assistente IA</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="navHost"></div>
+<div class="wrap">
+
+  <header class="page-header">
+    <h1>Análise de Sessão</h1>
+    <p>Importe o JSON exportado de uma sessão (botão <strong>Exportar JSON</strong> na página da sessão) para revisar os dados aqui — sem precisar do <code>opencode.db</code>.</p>
+  </header>
+
+  <div class="card import-card" id="importCard">
+    <div class="dropzone" id="dropzone">
+      <p><strong>Arraste o arquivo .json aqui</strong> ou</p>
+      <button type="button" class="metric-btn active" id="pickBtn">Selecionar arquivo JSON</button>
+      <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+      <p class="hint">Nada é enviado para fora do navegador — o JSON é lido localmente.</p>
+    </div>
+    <details class="paste-box">
+      <summary>ou colar o JSON</summary>
+      <textarea id="pasteArea" rows="6" placeholder='{"schema":"dashboard-uso-ia/session-export", ...}'></textarea>
+      <button type="button" class="metric-btn" id="pasteBtn">Carregar JSON colado</button>
+    </details>
+    <p id="importError" class="import-error"></p>
+  </div>
+
+  <div id="sessionView" hidden>
+    <header class="page-header">
+      <p id="importInfo" class="import-info"></p>
+      <p id="parentLink"></p>
+      <div class="session-title-row">
+        <h1 id="sessionTitle">Sessão</h1>
+        <button type="button" class="metric-btn" id="clearBtn">Importar outro JSON</button>
+      </div>
+      <div class="session-meta" id="sessionMeta"></div>
+      <div id="childrenBox"></div>
+    </header>
+
+    <div id="modelFilter"></div>
+    <div class="indicators-section" id="indicatorsSection"></div>
+
+    <div class="chat-thread" id="chatThread"></div>
+
+    <footer class="page-footer">
+      Dados vindos do JSON importado. Saídas de ferramentas já vêm truncadas na exportação.
+    </footer>
+  </div>
+</div>
+
+<script src="app.js" charset="utf-8"></script>
+<script>
+document.getElementById("navHost").innerHTML = renderNav("analysis");
+
+const importCard = document.getElementById("importCard");
+const sessionView = document.getElementById("sessionView");
+const errorEl = document.getElementById("importError");
+const fileInput = document.getElementById("fileInput");
+const dropzone = document.getElementById("dropzone");
+
+function showError(msg) {
+  errorEl.textContent = msg;
+}
+
+function show(bundle, sessionId) {
+  const session = renderSessionDetail({
+    sessions: bundle.sessions,
+    chats: bundle.chats,
+    sessionId: sessionId || bundle.sessionId,
+    els: {
+      title: "sessionTitle", meta: "sessionMeta", parentLink: "parentLink",
+      children: "childrenBox", modelFilter: "modelFilter",
+      indicators: "indicatorsSection", thread: "chatThread"
+    },
+    // sessões do bundle não existem no banco local — navegar troca a view aqui mesmo
+    onNavigate: (id) => { show(bundle, id); window.scrollTo(0, 0); }
+  });
+  if (session) document.title = session.title + " — Análise de Sessão";
+  document.getElementById("importInfo").textContent = bundle.exportedAt
+    ? "JSON exportado em " + fmtDate(bundle.exportedAt) + " · " + bundle.sessions.length + " sessão(ões) no arquivo"
+    : bundle.sessions.length + " sessão(ões) no arquivo";
+  importCard.hidden = true;
+  sessionView.hidden = false;
+}
+
+function load(raw) {
+  showError("");
+  let bundle;
+  try {
+    bundle = parseSessionExport(raw);
+  } catch (e) {
+    showError(e.message);
+    return;
+  }
+  show(bundle);
+}
+
+function readFile(file) {
+  if (!file) return;
+  file.text().then(load).catch(() => showError("Não foi possível ler o arquivo."));
+}
+
+document.getElementById("pickBtn").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => readFile(fileInput.files[0]));
+
+document.getElementById("pasteBtn").addEventListener("click", () => {
+  const txt = document.getElementById("pasteArea").value.trim();
+  if (!txt) return showError("Cole o conteúdo do JSON antes de carregar.");
+  load(txt);
+});
+
+["dragenter", "dragover"].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add("dragging"); }));
+["dragleave", "drop"].forEach(evt =>
+  dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove("dragging"); }));
+dropzone.addEventListener("drop", e => readFile(e.dataTransfer.files[0]));
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  sessionView.hidden = true;
+  importCard.hidden = false;
+  fileInput.value = "";
+  document.title = "Análise de Sessão — Assistente IA";
+});
+</script>
+</body>
+</html>
