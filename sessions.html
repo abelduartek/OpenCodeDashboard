@@ -13,6 +13,7 @@
   <header class="page-header">
     <h1>Sessões</h1>
     <p id="countLabel">—</p>
+    <div id="dateRangeHost"></div>
   </header>
 
   <div class="session-toolbar">
@@ -39,6 +40,7 @@
 <script src="lib/sql-wasm-data.js" charset="utf-8"></script>
 <script src="lib/sql-wasm.js" charset="utf-8"></script>
 <script src="lib/db.js" charset="utf-8"></script>
+<script src="lib/date-range.js" charset="utf-8"></script>
 <script src="app.js" charset="utf-8"></script>
 <script>
 document.getElementById("navHost").innerHTML = renderNav("sessions");
@@ -47,10 +49,14 @@ document.getElementById("trocarBancoLink").classList.add("nav-link-disabled");
 initDashboard(function (APP_DATA) {
 try {
 
-const byId = {};
-APP_DATA.sessions.forEach(s => byId[s.id] = s);
+const { data: DATA } = attachDateRange(document.getElementById("dateRangeHost"), APP_DATA, {
+  onChange: () => location.reload()
+});
 
-const parents = APP_DATA.sessions
+const byId = {};
+DATA.sessions.forEach(s => byId[s.id] = s);
+
+const parents = DATA.sessions
   .filter(s => !s.parentId)
   .sort((a,b) => (b.timeCreated||0) - (a.timeCreated||0));
 
@@ -108,7 +114,7 @@ function render(list) {
   });
   document.querySelectorAll("tr.session-row").forEach(row => {
     row.addEventListener("click", () => {
-      location.href = "session.html?id=" + encodeURIComponent(row.dataset.id);
+      location.href = pageHref("session.html", { id: row.dataset.id });
     });
   });
 }

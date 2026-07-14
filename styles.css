@@ -309,6 +309,30 @@ tr.session-row:hover { background: var(--gridline); }
 .empty-state { color: var(--text-muted); }
 .back-link { color: var(--text-secondary); text-decoration: none; }
 
+.date-range-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  flex-wrap: wrap;
+}
+.date-range-bar label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.date-range-bar input[type="date"] {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: inherit;
+}
+
 /* ---- session export / analysis import ---- */
 .session-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .session-title-row .metric-btn { padding: 6px 12px; font-size: 12px; border-radius: 7px; }

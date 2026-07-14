@@ -13,6 +13,7 @@
   <header class="page-header">
     <h1>Dashboard de Uso — Assistente de IA (opencode)</h1>
     <p id="periodLabel">Período: —</p>
+    <div id="dateRangeHost"></div>
   </header>
 
   <div class="kpi-row" id="kpiRow">
@@ -86,6 +87,7 @@
 <script src="lib/sql-wasm-data.js" charset="utf-8"></script>
 <script src="lib/sql-wasm.js" charset="utf-8"></script>
 <script src="lib/db.js" charset="utf-8"></script>
+<script src="lib/date-range.js" charset="utf-8"></script>
 <script src="app.js" charset="utf-8"></script>
 <script>
 document.getElementById("navHost").innerHTML = renderNav("dashboard");
@@ -94,10 +96,14 @@ document.getElementById("trocarBancoLink").classList.add("nav-link-disabled");
 initDashboard(function (APP_DATA) {
 try {
 
-const agg = buildAggregates(APP_DATA);
+const { data: DATA } = attachDateRange(document.getElementById("dateRangeHost"), APP_DATA, {
+  onChange: () => location.reload()
+});
+
+const agg = buildAggregates(DATA);
 
 // period label
-const dates = APP_DATA.sessions.map(s => s.timeCreated).filter(Boolean).sort((a,b)=>a-b);
+const dates = DATA.sessions.map(s => s.timeCreated).filter(Boolean).sort((a,b)=>a-b);
 if (dates.length) {
   document.getElementById("periodLabel").textContent =
     `Período: ${fmtDateShort(dates[0])} a ${fmtDateShort(dates[dates.length-1])} · Gerado em ${new Date().toLocaleDateString("pt-BR")}`;
@@ -105,7 +111,7 @@ if (dates.length) {
 
 // KPIs
 const errRate = agg.assistantMsgs ? ((agg.errorCount / agg.assistantMsgs) * 100).toFixed(1) : "0.0";
-const parentCount = APP_DATA.sessions.filter(s => !s.parentId).length;
+const parentCount = DATA.sessions.filter(s => !s.parentId).length;
 const kpis = [
   { label: "Sessões", value: parentCount, sub: (agg.sessions - parentCount) + " subagentes · " + agg.messages + " mensagens" },
   { label: "Requisições ao modelo", value: fmt(agg.assistantMsgs), sub: agg.userMsgs + " mensagens do usuário" },
@@ -175,7 +181,7 @@ document.getElementById("errorPanel").innerHTML = errHtml;
 
 // project table
 const byProject = {};
-APP_DATA.sessions.forEach(s => {
+DATA.sessions.forEach(s => {
   const p = byProject[s.project] || { sessions: 0, tokensInput: 0, tokensOutput: 0, tokensCacheRead: 0 };
   p.sessions++; p.tokensInput += s.tokensInput||0; p.tokensOutput += s.tokensOutput||0; p.tokensCacheRead += s.tokensCacheRead||0;
   byProject[s.project] = p;
