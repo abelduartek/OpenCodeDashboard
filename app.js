@@ -22,11 +22,21 @@ function qs(name) {
   return new URLSearchParams(location.search).get(name);
 }
 
+function pageHref(path, extraParams) {
+  const url = new URL(path, location.href);
+  const current = new URLSearchParams(location.search);
+  current.forEach((v, k) => { if (!url.searchParams.has(k)) url.searchParams.set(k, v); });
+  if (extraParams) Object.keys(extraParams).forEach(k => url.searchParams.set(k, extraParams[k]));
+  return url.pathname + url.search;
+}
+
 function renderNav(active) {
+  const params = new URLSearchParams(location.search);
+  const q = params.toString() ? "?" + params.toString() : "";
   const items = [
-    { href: "index.html", label: "Dashboard", key: "dashboard" },
-    { href: "sessions.html", label: "Sessões", key: "sessions" },
-    { href: "analysis.html", label: "Análise de Sessão", key: "analysis" }
+    { href: "index.html" + q, label: "Dashboard", key: "dashboard" },
+    { href: "sessions.html" + q, label: "Sessões", key: "sessions" },
+    { href: "analysis.html" + q, label: "Análise de Sessão", key: "analysis" }
   ];
   const inner = items.map(i =>
     `<a href="${i.href}" class="${i.key === active ? 'active' : ''}">${i.label}</a>`

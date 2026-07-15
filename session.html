@@ -11,7 +11,7 @@
 <div class="wrap">
 
   <header class="page-header">
-    <p><a href="sessions.html" class="back-link">&larr; Voltar para Sessões</a></p>
+    <p><a href="sessions.html" id="backToSessions" class="back-link">&larr; Voltar para Sessões</a></p>
     <p id="parentLink"></p>
     <div class="session-title-row">
       <h1 id="sessionTitle">Sessão</h1>
@@ -40,9 +40,11 @@ document.getElementById("trocarBancoLink").classList.add("nav-link-disabled");
 initDashboard(function (APP_DATA) {
 try {
 
-const id = qs("id");
-const session = APP_DATA.sessions.find(s => s.id === id);
-const messages = APP_DATA.chats[id] || [];
+  document.getElementById("backToSessions").href = pageHref("sessions.html");
+
+  const id = qs("id");
+  const session = APP_DATA.sessions.find(s => s.id === id);
+  const messages = APP_DATA.chats[id] || [];
 
 if (!session) {
   document.getElementById("sessionTitle").textContent = "Sessão não encontrada";
@@ -67,7 +69,7 @@ if (!session) {
   if (session.parentId) {
     const parent = APP_DATA.sessions.find(s => s.id === session.parentId);
     document.getElementById("parentLink").innerHTML = parent
-      ? `↑ Sessão pai: <a href="session.html?id=${encodeURIComponent(parent.id)}">${escapeHtml(parent.title)}</a>`
+      ? `↑ Sessão pai: <a href="${pageHref("session.html", {id: parent.id})}">${escapeHtml(parent.title)}</a>`
       : "";
   }
 
@@ -75,7 +77,7 @@ if (!session) {
   if (kids.length) {
     document.getElementById("childrenBox").innerHTML = `<div class="children-box">
       Subagentes desta sessão:
-      ${kids.map(k => `<a href="session.html?id=${encodeURIComponent(k.id)}" class="badge badge-link">${escapeHtml(k.title)}</a>`).join(" ")}
+      ${kids.map(k => `<a href="${pageHref("session.html", {id: k.id})}" class="badge badge-link">${escapeHtml(k.title)}</a>`).join(" ")}
     </div>`;
   }
 
@@ -235,7 +237,7 @@ if (!session) {
       const childSession = p.childSessionId ? APP_DATA.sessions.find(s => s.id === p.childSessionId) : null;
       const childLink = childSession
         ? `<div class="child-link-box">
-             <a href="session.html?id=${encodeURIComponent(childSession.id)}">Ver sessão do subagente: ${escapeHtml(childSession.title)} →</a>
+             <a href="${pageHref("session.html", {id: childSession.id})}">Ver sessão do subagente: ${escapeHtml(childSession.title)} →</a>
            </div>`
         : "";
       return `<details class="tool-call">
