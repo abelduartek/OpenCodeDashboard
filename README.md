@@ -24,6 +24,13 @@ limitação do navegador, não do dashboard).
 Tem um link **"Trocar banco"** no menu superior pra esquecer o arquivo salvo
 e escolher outro.
 
+Se o arquivo tiver mais de **~1,5 GB**, aparece um aviso de **"Banco muito
+grande"** antes de carregar: o dashboard lê o arquivo inteiro na memória do
+navegador e, acima de ~2 GB, a leitura pode falhar ou travar a aba. Dá pra
+**tentar mesmo assim** ou **voltar** e escolher outro arquivo. A solução
+definitiva é limpar sessões antigas do banco (e rodar `VACUUM`) pra reduzir
+o tamanho.
+
 ## Uso
 
 Só abrir `index.html` no navegador (Chrome ou Edge para acesso persistente)
@@ -77,7 +84,7 @@ local.
 - `session.html` — detalhe de uma sessão (chat completo) + exportação em JSON.
 - `analysis.html` — importa o JSON exportado e renderiza a sessão sem o banco.
 - `app.js` — funções compartilhadas de agregação, renderização (UI), render do detalhe da sessão e export/import do JSON.
-- `lib/db.js` — leitura do `opencode.db` via SQLite/WASM + tela de seleção do banco.
+- `lib/db.js` — leitura do `opencode.db` via SQLite/WASM + tela de seleção do banco + aviso de banco grande (> ~1,5 GB).
 - `lib/sql-wasm.js` — SQLite compilado para WASM (sql.js), vendorizado.
 - `lib/sql-wasm-data.js` — o `.wasm` do sql.js embutido em base64. Necessário porque o navegador bloqueia `fetch()`/XHR pra arquivos locais (`file://`) por segurança — só `<script src>` pode carregar arquivo local, então o binário vai embutido direto no JS (não existe mais `.wasm` solto no repo).
 - `styles.css` — estilos das páginas.
